@@ -1,0 +1,54 @@
+name: Build iOS unsigned IPA
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -project "mios-flasher-ios.xcodeproj" \
+            -scheme "mios-flasher-ios" \
+            -configuration Release \
+            -destination generic/platform=iOS \
+            -archivePath ./build/app.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual
+
+      - name: Export unsigned IPA
+        run: |
+          mkdir -p ./output
+          xcodebuild -exportArchive \
+            -archivePath ./build/app.xcarchive \
+            -exportPath ./output \
+            -exportOptionsPlist <(cat <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>development</string>
+    <key>signingStyle</key>
+    <string>manual</string>
+    <key>signingCertificate</key>
+    <string>-</string>
+</dict>
+</plist>
+EOF
+)
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ipa
+          path: ./output/*.ipa
